@@ -14,6 +14,11 @@ const PAYPAL_SECRET = process.env.PAYPAL_SECRET;
 // Sandbox for testing, api-m.paypal.com for real payments
 const PAYPAL_API_BASE = process.env.PAYPAL_API_BASE || 'https://api-m.sandbox.paypal.com';
 
+// Keep these in sync with SHIPPING_FLAT and TAX_RATE in the storefront HTML —
+// this is the real source of truth for what gets charged.
+const SHIPPING_FLAT = 5.99;
+const TAX_RATE = 0.07; // placeholder flat rate — replace with your actual state sales tax rate(s)
+
 // Keep this list in sync with the product list in the storefront HTML.
 const PRODUCTS = {
   2: { name: 'Nova Orb Lamp', price: 34.00 },
@@ -57,18 +62,22 @@ app.post('/create-checkout-session', async (req, res) => {
       return res.status(400).json({ error: 'Cart is empty.' });
     }
 
-    let total = 0;
+    let subtotal = 0;
     const items = ids.map((id) => {
       const product = PRODUCTS[id];
       if (!product) throw new Error('Unknown product id: ' + id);
       const qty = Math.max(1, Math.min(20, Number(cart[id]) || 1)); // basic sanity clamp
-      total += product.price * qty;
+      subtotal += product.price * qty;
       return {
         name: product.name,
         unit_amount: { currency_code: 'USD', value: product.price.toFixed(2) },
         quantity: String(qty),
       };
     });
+
+    const shipping = SHIPPING_FLAT;
+    const tax = subtotal * TAX_RATE;
+    const total = subtotal + shipping + tax;
 
     const accessToken = await getAccessToken();
 
@@ -86,7 +95,9 @@ app.post('/create-checkout-session', async (req, res) => {
               currency_code: 'USD',
               value: total.toFixed(2),
               breakdown: {
-                item_total: { currency_code: 'USD', value: total.toFixed(2) },
+                item_total: { currency_code: 'USD', value: subtotal.toFixed(2) },
+                shipping: { currency_code: 'USD', value: shipping.toFixed(2) },
+                tax_total: { currency_code: 'USD', value: tax.toFixed(2) },
               },
             },
             items,
