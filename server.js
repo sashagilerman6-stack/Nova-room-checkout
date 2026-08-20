@@ -37,7 +37,13 @@ async function getAccessToken() {
     body: 'grant_type=client_credentials',
   });
   const data = await res.json();
-  if (!data.access_token) throw new Error('Could not get PayPal access token');
+  if (!data.access_token) {
+    console.error('PayPal token request failed. Status:', res.status);
+    console.error('PayPal response body:', JSON.stringify(data));
+    console.error('CLIENT_ID length:', (PAYPAL_CLIENT_ID || '').length, 'starts with:', (PAYPAL_CLIENT_ID || '').slice(0, 6));
+    console.error('SECRET length:', (PAYPAL_SECRET || '').length);
+    throw new Error('Could not get PayPal access token');
+  }
   return data.access_token;
 }
 
